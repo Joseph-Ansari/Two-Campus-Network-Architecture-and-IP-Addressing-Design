@@ -2,204 +2,385 @@
 
 ## 1. Overview
 
-This document presents the proposed logical network topology for the Main Campus and Satellite Campus.
+This document describes the proposed logical topology for an educational institution operating across a Main Campus and a Satellite Campus.
 
-The topology uses VLAN-based segmentation, access-layer switching, core switching, and redundant inter-campus connectivity.
+The design includes:
 
-The Main Campus is represented as a three-floor building. The Satellite Campus is represented as a smaller independent site.
+- Two core switches at each campus.
+- A supported logical stack or virtual-chassis arrangement at each campus.
+- Distributed access switching.
+- Redundant routed inter-campus links.
+- Dedicated point-to-point transit subnets.
+- OSPF dynamic routing.
+- VLAN-based network segmentation.
+- Inter-VLAN access control.
 
-## 2. Logical Network Diagram
+The topology is a logical proposal. Actual implementation depends on hardware capabilities, physical cabling, provider availability, and the institution's requirements.
+
+## 2. Logical Topology Diagram
 
 ```mermaid
 flowchart TB
-    INTERNET((Internet))
-    FW[Firewall / Internet Gateway]
-
-    INTERNET --> FW
-
-    subgraph MAIN["MAIN CAMPUS - 3 FLOORS"]
+    subgraph MAIN["MAIN CAMPUS"]
         direction TB
 
-        MC1["Main Core Switch 1"]
-        MC2["Main Core Switch 2"]
-
-        MC1 --- MC2
-
-        subgraph FLOOR1["Floor 1"]
-            F1["Access Switch - Floor 1"]
-            F1V["Staff VLAN 10<br/>Students VLAN 11<br/>Labs VLAN 12"]
-            F1 --- F1V
+        subgraph MCORE["Main Campus Core Layer"]
+            MC1["Core Switch 1"]
+            MC2["Core Switch 2"]
+            MC1 ---|"Supported stack / virtual chassis"| MC2
         end
 
-        subgraph FLOOR2["Floor 2"]
-            F2["Access Switch - Floor 2"]
-            F2V["Examination VLAN 13<br/>CCTV VLAN 14<br/>Guest VLAN 15"]
-            F2 --- F2V
+        subgraph MF1["Floor 1"]
+            F1A["Access Switch 1A"]
+            F1B["Access Switch 1B"]
         end
 
-        subgraph FLOOR3["Floor 3"]
-            F3["Access Switch - Floor 3"]
-            F3V["Staff / Student / Lab<br/>Access as required"]
-            F3 --- F3V
+        subgraph MF2["Floor 2"]
+            F2A["Access Switch 2A"]
+            F2B["Access Switch 2B"]
         end
 
-        MC1 --> F1
-        MC2 --> F1
-        MC1 --> F2
-        MC2 --> F2
-        MC1 --> F3
-        MC2 --> F3
+        subgraph MF3["Floor 3"]
+            F3A["Access Switch 3A"]
+            F3B["Access Switch 3B"]
+        end
+
+        MC1 --- F1A
+        MC2 --- F1A
+        MC1 --- F1B
+        MC2 --- F1B
+
+        MC1 --- F2A
+        MC2 --- F2A
+        MC1 --- F2B
+        MC2 --- F2B
+
+        MC1 --- F3A
+        MC2 --- F3A
+        MC1 --- F3B
+        MC2 --- F3B
+
+        MEA["Main WAN Edge Router A"]
+        MEB["Main WAN Edge Router B"]
+
+        MC1 --- MEA
+        MC2 --- MEB
     end
 
-    subgraph SATELLITE["SATELLITE CAMPUS"]
+    subgraph SAT["SATELLITE CAMPUS"]
         direction TB
 
-        SC1["Satellite Core Switch"]
-        SA1["Satellite Access Switch"]
+        subgraph SCORE["Satellite Campus Core Layer"]
+            SC1["Core Switch 1"]
+            SC2["Core Switch 2"]
+            SC1 ---|"Supported stack / virtual chassis"| SC2
+        end
 
-        SC1 --> SA1
+        SA1["Satellite Access Switch 1"]
+        SA2["Satellite Access Switch 2"]
 
-        SAV["Staff VLAN 20<br/>Students VLAN 21<br/>Labs VLAN 22<br/>Examination VLAN 23<br/>CCTV VLAN 24<br/>Guest VLAN 25"]
+        SC1 --- SA1
+        SC2 --- SA1
+        SC1 --- SA2
+        SC2 --- SA2
 
-        SA1 --> SAV
+        SEA["Satellite WAN Edge Router A"]
+        SEB["Satellite WAN Edge Router B"]
+
+        SC1 --- SEA
+        SC2 --- SEB
     end
 
-    FW --> MC1
-    FW --> MC2
-
-    MC1 == "Inter-Campus Path 1" ==> SC1
-    MC2 == "Inter-Campus Path 2" ==> SC1
+    MEA ==|"WAN Link A: 10.20.16.0/30"| SEA
+    MEB ==|"WAN Link B: 10.20.16.4/30"| SEB
 ```
+
+**Diagram interpretation:**
+
+- Each campus has two core switches operating as one supported logical switching system.
+- Access switches connect to separate physical core members.
+- Each campus has two WAN edge routers.
+- Two separate routed links connect the campus edge routers.
+- The links use dedicated point-to-point transit subnets.
+
+The drawing represents logical connectivity, not exact physical cable routes or switch port assignments.
 
 ## 3. Main Campus Design
 
-The Main Campus contains three floors.
+The Main Campus is represented as a three-floor building.
 
-Each floor has an access switch to connect endpoint devices such as:
+### 3.1 Core Layer
+
+The Main Campus core layer contains two switches.
+
+The proposed implementation uses a supported stack or virtual-chassis arrangement so the two physical switches can operate as one logical switching system.
+
+This allows supported cross-stack link aggregation and provides resilience against the failure of an individual stack member.
+
+The selected hardware must explicitly support the required architecture.
+
+### 3.2 Access Layer
+
+Each floor contains two proposed access switches.
+
+These switches connect endpoint devices such as:
+
 - Desktop computers.
 - Student devices.
 - Laboratory computers.
 - Wireless access points.
+- Printers.
 - CCTV cameras.
-- Printers and other approved devices.
+- Other approved network devices.
 
-The access switches connect to the Main Campus core layer.
+Access switches should use redundant uplinks to separate members of the logical core system where the selected equipment supports this configuration.
 
-The core layer provides the logical point for inter-VLAN routing, campus network aggregation, and connectivity toward the firewall and Satellite Campus.
+Critical endpoints should have redundant network connections where practical.
 
-VLAN assignments are based on the type of device or user rather than simply the physical floor.
+A dual-uplink access switch does not eliminate every failure point. An individual single-homed endpoint can still lose connectivity if its access switch or endpoint interface fails.
 
-This allows the same logical network category to be maintained across different floors.
+### 3.3 Main Campus VLAN Assignments
+
+| VLAN ID | VLAN Name | Network |
+|---:|---|---|
+| 10 | MAIN-STAFF | `10.20.4.0/25` |
+| 11 | MAIN-STUDENTS | `10.20.0.0/23` |
+| 12 | MAIN-LABS | `10.20.2.0/24` |
+| 13 | MAIN-EXAM | `10.20.5.0/26` |
+| 14 | MAIN-CCTV | `10.20.4.128/25` |
+| 15 | MAIN-GUEST | `10.20.3.0/24` |
+
+VLANs are assigned according to network function rather than physical floor. This allows the same logical network category to exist across multiple floors.
 
 ## 4. Satellite Campus Design
 
-The Satellite Campus uses a separate core and access switching arrangement.
+The Satellite Campus has a separate core and access switching arrangement.
 
-It has its own VLAN and subnet assignments:
+The proposed design contains:
 
-| VLAN ID | Network | Subnet |
+- Two core switches operating as a supported logical stack or virtual chassis.
+- Two access switches.
+- Two WAN edge routers.
+- Redundant uplinks from access switching to the core layer.
+
+### 4.1 Satellite Campus VLAN Assignments
+
+| VLAN ID | VLAN Name | Network |
 |---:|---|---|
-| 20 | Staff | `10.20.9.0/27` |
-| 21 | Students | `10.20.8.0/25` |
-| 22 | Laboratories | `10.20.8.128/26` |
-| 23 | Examination | `10.20.9.64/28` |
-| 24 | CCTV | `10.20.9.32/27` |
-| 25 | Guest Wi-Fi | `10.20.8.192/26` |
+| 20 | SAT-STAFF | `10.20.10.0/26` |
+| 21 | SAT-STUDENTS | `10.20.8.0/24` |
+| 22 | SAT-LABS | `10.20.9.0/25` |
+| 23 | SAT-EXAM | `10.20.10.128/27` |
+| 24 | SAT-CCTV | `10.20.10.64/26` |
+| 25 | SAT-GUEST | `10.20.9.128/25` |
 
-The Satellite Campus can use local Layer 3 routing or an appropriate routed connection toward the Main Campus, depending on the selected equipment and operational requirements.
+The Satellite Campus maintains a separate address aggregate from the Main Campus.
 
-## 5. VLAN and Switching Design
+## 5. WAN Connectivity and Transit Addressing
 
-The proposed access switches carry the VLANs required by their connected devices.
+Two routed point-to-point links are proposed between the campuses.
 
-Recommended configuration principles:
+| Link | Network | Main Campus | Satellite Campus |
+|---|---|---|---|
+| WAN A | `10.20.16.0/30` | `10.20.16.1` | `10.20.16.2` |
+| WAN B | `10.20.16.4/30` | `10.20.16.5` | `10.20.16.6` |
 
-- Configure endpoint-facing ports as access ports in the appropriate VLAN.
-- Configure switch uplinks as 802.1Q trunks where multiple VLANs must traverse the link.
-- Allow only required VLANs on trunk links.
-- Disable unused switch ports.
-- Use a dedicated management VLAN or management network.
-- Apply port security and other appropriate access-layer protections.
-- Use consistent VLAN names and numbering across the network.
+Each /30 network provides two usable addresses.
 
-## 6. Inter-VLAN Routing
+The transit networks are routed infrastructure links. They are not user VLANs and should not be bridged as Layer 2 campus VLANs.
 
-Different VLANs belong to different IP subnets. Communication between them therefore requires Layer 3 routing.
+### 5.1 Physical Path Diversity
 
-Inter-VLAN routing may be implemented using:
-- Layer 3 switches with switched virtual interfaces (SVIs); or
-- Router-on-a-stick where suitable for a smaller deployment.
+The two links should use independent physical routes wherever possible.
 
-For this proposed architecture, Layer 3 core switches are the preferred approach because they provide a suitable foundation for campus network aggregation and routing.
+A genuine redundant design should consider:
 
-Access control lists or firewall policies should control communication between sensitive network segments.
+- Separate cable routes.
+- Separate ducts or conduits.
+- Independent provider infrastructure where available.
+- Different upstream equipment where practical.
+- Separate power and equipment failure domains where feasible.
 
-## 7. Redundancy Considerations
+Two logical links carried through the same physical cable or conduit do not provide meaningful physical path redundancy.
 
-The topology proposes two inter-campus paths to reduce dependence on a single physical connection.
+## 6. Routing Architecture
 
-However, two logical links do not automatically guarantee physical redundancy.
+### 6.1 Inter-VLAN Routing
 
-For genuine path diversity:
-- The paths should use physically separate routes where possible.
-- They should avoid sharing the same conduit, duct, or vulnerable cable route.
-- Separate carrier services should be considered where practical.
-- Shared upstream devices and other common failure points should be identified.
+Layer 3 switching is the preferred inter-VLAN routing approach.
 
-### Core and Access Switch Redundancy
+The core switching system provides switched virtual interfaces (SVIs) for the required campus VLANs.
 
-The Main Campus diagram shows two core switches.
+Each SVI acts as the Layer 3 gateway for its associated subnet.
 
-If access switches are Layer 2 devices connected to both core switches, the implementation must use a supported redundancy design.
+The first usable address in each user subnet is reserved as the logical gateway address.
 
-Possible approaches include:
-- Spanning Tree Protocol (STP), with deliberately configured primary and secondary root bridges.
-- A supported switch stack or virtual chassis.
-- Multi-chassis link aggregation where supported by the selected platform.
+Where the two core switches operate as one logical stack, the gateway SVI can be configured on that logical system.
 
-Ordinary EtherChannel cannot simply combine links connected to two independent, non-stacked switches. The equipment must support the selected multi-chassis or virtualized switching technology.
+If independent core switches are used instead, a supported first-hop redundancy protocol such as HSRP or VRRP should be considered. Physical interface addresses and virtual gateway addresses must then be allocated separately.
 
-The exact design depends on the capabilities of the selected switches and their software.
+### 6.2 Inter-Campus Routing
 
-## 8. Security Recommendations
+OSPF is proposed as the dynamic routing protocol between the Main Campus and Satellite Campus edge routers.
 
-| Network | Recommended Security Measure |
+The design should:
+
+1. Establish OSPF neighbor relationships over both routed WAN links.
+2. Advertise the Main Campus and Satellite Campus address aggregates.
+3. Advertise only the required internal routes.
+4. Apply route filtering and authentication as supported by the selected platform.
+5. Configure interface costs to determine the preferred path.
+6. Verify route reconvergence after a link failure.
+
+The network administrator can choose either:
+
+- A preferred primary path with the second path available as a backup; or
+- Equal-cost multipath routing if both paths and the equipment support the intended load-sharing behavior.
+
+The selected approach must be documented and tested.
+
+## 7. Switching Design and Redundancy
+
+### 7.1 Core Switching
+
+The proposed core uses two switches in a supported logical stack or virtual chassis.
+
+This is different from connecting two unrelated independent switches and assuming they behave as one device.
+
+The selected platform must support the required stacking or virtual-chassis functionality.
+
+### 7.2 Link Aggregation
+
+LACP may be used for supported aggregated access uplinks.
+
+If links terminate on different physical core switches, the core system must support cross-stack or multi-chassis link aggregation.
+
+Ordinary EtherChannel cannot simply bundle links to two independent switches that do not share a supported logical or multi-chassis control mechanism.
+
+### 7.3 Spanning Tree
+
+Where Layer 2 redundant paths exist, an appropriate Spanning Tree Protocol design should be configured.
+
+The network administrator should:
+
+- Select and document the intended root bridge.
+- Configure the intended secondary root.
+- Enable appropriate edge-port protections.
+- Prevent accidental Layer 2 loops.
+- Verify failover behavior.
+
+The exact STP mode and settings depend on the selected switch platform.
+
+## 8. Security Design
+
+VLAN segmentation creates separate broadcast domains, but it does not automatically prevent unauthorized inter-VLAN communication.
+
+Access should be controlled using Layer 3 ACLs or firewall policies.
+
+| Network | Recommended Security Control |
 |---|---|
-| Staff | Restrict access to administrative systems |
-| Students | Prevent unauthorized access to staff and management networks |
-| Laboratories | Restrict access to approved academic services |
-| Examination | Limit access to authorized examination systems |
-| CCTV | Permit communication only with approved monitoring systems |
+| Staff | Permit approved institutional services |
+| Students | Restrict access to staff and management networks |
+| Laboratories | Allow approved academic services |
+| Examination | Permit only authorized examination services |
+| CCTV | Restrict traffic to authorized monitoring and management systems |
 | Guest Wi-Fi | Internet-only access with isolation from internal networks |
+| Network management | Permit access only from authorized administrative systems |
 
-Additional recommendations:
-- Use ACLs or firewall policies between VLANs.
-- Apply strong administrative credentials.
-- Use SSH instead of Telnet for switch management.
+Additional security controls:
+
+- Use SSH for network device administration.
 - Disable unused switch ports.
-- Restrict management access to authorized administrators.
-- Monitor network equipment and important infrastructure events.
+- Apply secure administrative credentials.
+- Use management access restrictions.
+- Enable appropriate logging and monitoring.
+- Review ACLs and firewall policies regularly.
+- Use port security or equivalent access-layer controls where appropriate.
 
-## 9. Implementation Notes and Limitations
+## 9. Failure Scenarios and Expected Behavior
 
-This topology is a logical proposal, not a completed physical deployment.
+| Failure Scenario | Expected Design Behavior | Remaining Risk |
+|---|---|---|
+| One Main Campus core stack member fails | Surviving member maintains supported logical switching functions | Stack architecture and shared dependencies |
+| One Satellite Campus core stack member fails | Surviving member maintains supported logical switching functions | Stack architecture and shared dependencies |
+| One access uplink fails | Traffic can use the remaining supported uplink | Endpoint and access-switch limitations |
+| WAN Link A fails | OSPF reconverges using Link B | Link B must be operational and independent |
+| WAN Link B fails | OSPF reconverges using Link A | Link A must be operational and independent |
+| One WAN edge router fails | The alternate path may remain available through the other edge router | Campus core and routing configuration |
+| One access switch fails | Devices connected to the surviving access switch remain operational | Devices connected only to the failed switch lose connectivity |
+| Entire core stack fails | Campus loses its core switching function | Requires a broader disaster-recovery design |
 
-The diagram does not establish:
-- Exact switch models or port counts.
-- Exact fiber or copper cable routes.
-- Link speeds or bandwidth requirements.
-- Physical carrier diversity.
-- Final gateway redundancy configuration.
-- Firewall vendor or rule implementation.
+The expected behavior must be verified on the selected hardware. It should not be treated as a guaranteed result until tested.
 
-These details must be confirmed during detailed network planning.
+## 10. Implementation and Validation Checklist
 
-The endpoint counts and subnet sizes are planning assumptions and should be validated against a real device inventory.
+### Addressing
 
-## 10. Conclusion
+- [ ] Verify the actual endpoint inventory.
+- [ ] Confirm the 20% growth allowance is appropriate.
+- [ ] Validate subnet boundaries and address capacity.
+- [ ] Reserve gateway and infrastructure addresses.
+- [ ] Document the WAN transit addresses.
+- [ ] Confirm there are no overlapping networks.
 
-The proposed topology separates the Main Campus and Satellite Campus into manageable network segments.
+### VLANs and Switching
 
-VLANs provide logical separation, VLSM provides appropriately sized IP subnets, and the proposed core and inter-campus connections provide a foundation for a scalable network.
+- [ ] Create the required VLANs.
+- [ ] Assign endpoint ports to the correct VLANs.
+- [ ] Configure required 802.1Q trunks.
+- [ ] Restrict allowed VLANs on trunks.
+- [ ] Configure supported core stacking or virtual chassis.
+- [ ] Configure LACP where supported.
+- [ ] Configure and verify STP protections.
 
-The redundancy design must be implemented using compatible hardware, correct switching protocols, and genuinely independent physical paths to provide the intended resilience.
+### Routing and Security
+
+- [ ] Configure the Layer 3 gateway interfaces.
+- [ ] Configure OSPF on the routed WAN links.
+- [ ] Verify OSPF neighbor relationships.
+- [ ] Verify campus route advertisements.
+- [ ] Configure inter-VLAN ACLs or firewall rules.
+- [ ] Verify guest network isolation.
+- [ ] Verify management access restrictions.
+
+### Resilience
+
+- [ ] Test WAN Link A failure.
+- [ ] Test WAN Link B failure.
+- [ ] Test core stack member failure.
+- [ ] Test access uplink failure.
+- [ ] Verify routing reconvergence.
+- [ ] Verify restoration after failures.
+
+### Documentation
+
+- [ ] Record device names and interface assignments.
+- [ ] Record physical cable routes.
+- [ ] Record WAN provider and service details.
+- [ ] Record configuration backups.
+- [ ] Document actual test results.
+
+## 11. Design Limitations
+
+This diagram is a logical architecture proposal.
+
+It does not claim that:
+
+- Specific switch or router models have been selected.
+- The physical campus cable routes have been surveyed.
+- Two independent WAN providers are available.
+- The proposed stack technology has been purchased or configured.
+- OSPF or VLANs have been deployed.
+- Failover tests have been performed.
+
+Final implementation must be based on actual hardware compatibility, physical infrastructure, service availability, and operational requirements.
+
+## 12. Conclusion
+
+The proposed topology provides a structured network architecture for two campuses.
+
+It combines VLAN segmentation, VLSM addressing, redundant core switching, routed inter-campus connectivity, and dynamic routing.
+
+The design also identifies remaining failure points and explains the conditions required for genuine redundancy.
+
+The topology should be treated as a starting point for detailed engineering, lab validation, and eventual deployment.
