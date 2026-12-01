@@ -1,118 +1,436 @@
-# VLSM Calculations
+# VLSM Subnetting Calculations
 
-## 1. Address block and method
+## 1. Objective
 
-The design uses the private IPv4 block `10.20.0.0/16`.
+This document explains the subnetting process used to allocate IPv4 address space for the Main Campus and Satellite Campus.
 
-VLSM allocates different subnet sizes according to the number of hosts required. For each network group:
+The design uses Variable Length Subnet Masking (VLSM) to allocate different subnet sizes according to the estimated number of endpoints in each network.
 
-1. Start with the estimated endpoint count.
-2. Add one address for the default gateway.
-3. Find the smallest power of two that can contain the required total addresses.
-4. Subtract 2 from the subnet's total addresses to determine usable host addresses (network and broadcast addresses are not assignable).
-5. Convert the resulting block size to a CIDR prefix.
-6. Allocate networks from largest to smallest, observing the required subnet boundaries.
+## 2. Addressing Plan
 
-Formula:
+| Item | Address Range |
+|---|---|
+| Overall private address block | `10.20.0.0/16` |
+| Main Campus aggregate | `10.20.0.0/21` |
+| Satellite Campus aggregate | `10.20.8.0/23` |
 
-`Required addresses = endpoint devices + 1 gateway`
+The campus aggregates do not overlap and are contained within the overall private address block.
 
-`Usable host addresses = 2^(32 - prefix) - 2`
+## 3. VLSM Calculation Method
 
-## 2. Prefix selection
+The following steps are applied to each network:
 
-| Campus | Group | Endpoints (assumption) | Gateway addresses | Required addresses | Selected prefix | Total addresses | Usable addresses | Spare usable after gateway and endpoints |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| Main | Students | 300 | 1 | 301 | /23 | 512 | 510 | 209 |
-| Main | Laboratories | 120 | 1 | 121 | /25 | 128 | 126 | 5 |
-| Main | Guest Wi-Fi | 100 | 1 | 101 | /25 | 128 | 126 | 25 |
-| Main | Staff | 60 | 1 | 61 | /26 | 64 | 62 | 1 |
-| Main | CCTV | 50 | 1 | 51 | /26 | 64 | 62 | 11 |
-| Main | Examination office | 20 | 1 | 21 | /27 | 32 | 30 | 9 |
-| Satellite | Students | 100 | 1 | 101 | /25 | 128 | 126 | 25 |
-| Satellite | Laboratories | 40 | 1 | 41 | /26 | 64 | 62 | 21 |
-| Satellite | Guest Wi-Fi | 40 | 1 | 41 | /26 | 64 | 62 | 21 |
-| Satellite | Staff | 20 | 1 | 21 | /27 | 32 | 30 | 9 |
-| Satellite | CCTV | 20 | 1 | 21 | /27 | 32 | 30 | 9 |
-| Satellite | Examination office | 10 | 1 | 11 | /28 | 16 | 14 | 3 |
+1. Identify the estimated number of endpoints.
+2. Calculate the 20% growth allowance.
+3. Add one address for the default gateway.
+4. Determine the minimum number of host bits.
+5. Calculate the required prefix length.
+6. Select the appropriate subnet mask.
+7. Allocate the subnet on a valid network boundary.
+8. Determine the usable host range and broadcast address.
 
-### Worked examples
+### Formula 1: Growth Allowance
 
-**Main campus students**
+\[
+\text{Projected Endpoints}=\lceil \text{Estimated Endpoints}\times1.20\rceil
+\]
 
-- Endpoints: 300
-- Gateway: 1
-- Required assignable addresses: 301
-- A /24 has 256 total and 254 usable addresses, so it is too small.
-- A /23 has 512 total and 510 usable addresses, so it is sufficient.
-- Selected subnet: `10.20.0.0/23`.
+### Formula 2: Required Host Addresses
 
-**Main campus laboratories**
+\[
+\text{Required Hosts}=\text{Projected Endpoints}+1
+\]
 
-- Endpoints: 120
-- Gateway: 1
-- Required assignable addresses: 121
-- A /26 has 62 usable addresses, so it is too small.
-- A /25 has 126 usable addresses, so it is sufficient.
-- Selected subnet: `10.20.2.0/25`.
+The additional address is for the default gateway.
 
-**Satellite examination office**
+### Formula 3: Host Capacity
 
-- Endpoints: 10
-- Gateway: 1
-- Required assignable addresses: 11
-- A /29 has 6 usable addresses, so it is too small.
-- A /28 has 14 usable addresses, so it is sufficient.
-- Selected subnet: `10.20.5.64/28`.
+\[
+\text{Usable Hosts}=2^h-2
+\]
 
-## 3. Allocation order and address boundaries
+Where \(h\) is the number of host bits.
 
-Subnets are allocated largest-first. Each next network begins at the next available address that is correctly aligned to its block size.
+The two reserved addresses are the network address and broadcast address.
 
-| Order | Network | Prefix | Block size | Address span |
-|---:|---|---:|---:|---|
-| 1 | Main students | /23 | 512 | `10.20.0.0–10.20.1.255` |
-| 2 | Main laboratories | /25 | 128 | `10.20.2.0–10.20.2.127` |
-| 3 | Main guest Wi-Fi | /25 | 128 | `10.20.2.128–10.20.2.255` |
-| 4 | Main staff | /26 | 64 | `10.20.3.0–10.20.3.63` |
-| 5 | Main CCTV | /26 | 64 | `10.20.3.64–10.20.3.127` |
-| 6 | Main examination | /27 | 32 | `10.20.3.128–10.20.3.159` |
-| 7 | Satellite students | /25 | 128 | `10.20.4.0–10.20.4.127` |
-| 8 | Satellite laboratories | /26 | 64 | `10.20.4.128–10.20.4.191` |
-| 9 | Satellite guest Wi-Fi | /26 | 64 | `10.20.4.192–10.20.4.255` |
-| 10 | Satellite staff | /27 | 32 | `10.20.5.0–10.20.5.31` |
-| 11 | Satellite CCTV | /27 | 32 | `10.20.5.32–10.20.5.63` |
-| 12 | Satellite examination | /28 | 16 | `10.20.5.64–10.20.5.79` |
+### Formula 4: CIDR Prefix
 
-The allocations are contiguous where possible, correctly aligned, and do not overlap. The unused portion of `10.20.0.0/16` remains available for future expansion.
+\[
+\text{Prefix}=32-h
+\]
 
-## 4. Subnet-by-subnet calculations
+The selected subnet must provide enough usable addresses for the projected endpoints and gateway.
 
-| Network | Network address | Prefix / mask | First usable (gateway) | Last usable | Broadcast |
-|---|---|---|---|---|---|
-| Main students | `10.20.0.0` | /23 · `255.255.254.0` | `10.20.0.1` | `10.20.1.254` | `10.20.1.255` |
-| Main laboratories | `10.20.2.0` | /25 · `255.255.255.128` | `10.20.2.1` | `10.20.2.126` | `10.20.2.127` |
-| Main guest Wi-Fi | `10.20.2.128` | /25 · `255.255.255.128` | `10.20.2.129` | `10.20.2.254` | `10.20.2.255` |
-| Main staff | `10.20.3.0` | /26 · `255.255.255.192` | `10.20.3.1` | `10.20.3.62` | `10.20.3.63` |
-| Main CCTV | `10.20.3.64` | /26 · `255.255.255.192` | `10.20.3.65` | `10.20.3.126` | `10.20.3.127` |
-| Main examination | `10.20.3.128` | /27 · `255.255.255.224` | `10.20.3.129` | `10.20.3.158` | `10.20.3.159` |
-| Satellite students | `10.20.4.0` | /25 · `255.255.255.128` | `10.20.4.1` | `10.20.4.126` | `10.20.4.127` |
-| Satellite laboratories | `10.20.4.128` | /26 · `255.255.255.192` | `10.20.4.129` | `10.20.4.190` | `10.20.4.191` |
-| Satellite guest Wi-Fi | `10.20.4.192` | /26 · `255.255.255.192` | `10.20.4.193` | `10.20.4.254` | `10.20.4.255` |
-| Satellite staff | `10.20.5.0` | /27 · `255.255.255.224` | `10.20.5.1` | `10.20.5.30` | `10.20.5.31` |
-| Satellite CCTV | `10.20.5.32` | /27 · `255.255.255.224` | `10.20.5.33` | `10.20.5.62` | `10.20.5.63` |
-| Satellite examination | `10.20.5.64` | /28 · `255.255.255.240` | `10.20.5.65` | `10.20.5.78` | `10.20.5.79` |
+## 4. Main Campus Calculations
 
-## 5. Verification
+### 4.1 Main Campus Students
 
-The following checks should pass:
+- Estimated endpoints: 300
+- Growth allowance: 300 × 20% = 60
+- Projected endpoints: 300 + 60 = 360
+- Gateway requirement: 1
+- Required usable addresses: 361
 
-- Each subnet's usable capacity is at least the endpoint count plus one gateway.
-- Each subnet starts on a valid boundary for its prefix.
-- The broadcast address is the final address in its allocated block.
-- No network or broadcast address is assigned to an endpoint.
-- No two allocated subnets overlap.
-- Every subnet belongs to the selected private `10.20.0.0/16` address block.
-- Every campus/group subnet maps to exactly one VLAN ID in the VLAN matrix.
+The next suitable power of two is 512 addresses.
 
-The subnet table in `README.md` is the presentation summary; this file records the sizing and allocation reasoning behind it.
+\[
+2^9=512
+\]
+
+\[
+512-2=510\text{ usable hosts}
+\]
+
+Therefore:
+
+- Host bits: 9
+- Prefix: /23
+- Subnet mask: `255.255.254.0`
+- Network: `10.20.0.0/23`
+- Usable range: `10.20.0.1 - 10.20.1.254`
+- Broadcast: `10.20.1.255`
+- VLAN: 11
+
+### 4.2 Main Campus Laboratories
+
+- Estimated endpoints: 120
+- Growth allowance: 120 × 20% = 24
+- Projected endpoints: 144
+- Gateway requirement: 1
+- Required usable addresses: 145
+
+The next suitable power of two is 256 addresses.
+
+\[
+2^8=256
+\]
+
+\[
+256-2=254\text{ usable hosts}
+\]
+
+Therefore:
+
+- Host bits: 8
+- Prefix: /24
+- Subnet mask: `255.255.255.0`
+- Network: `10.20.2.0/24`
+- Usable range: `10.20.2.1 - 10.20.2.254`
+- Broadcast: `10.20.2.255`
+- VLAN: 12
+
+### 4.3 Main Campus Guest Wi-Fi
+
+- Estimated endpoints: 100
+- Growth allowance: 100 × 20% = 20
+- Projected endpoints: 120
+- Gateway requirement: 1
+- Required usable addresses: 121
+
+The next suitable power of two is 128 addresses.
+
+\[
+2^7=128
+\]
+
+\[
+128-2=126\text{ usable hosts}
+\]
+
+Therefore:
+
+- Host bits: 7
+- Prefix: /25
+- Subnet mask: `255.255.255.128`
+- Network: `10.20.3.0/25`
+- Usable range: `10.20.3.1 - 10.20.3.126`
+- Broadcast: `10.20.3.127`
+- VLAN: 15
+
+### 4.4 Main Campus Staff
+
+- Estimated endpoints: 60
+- Growth allowance: 60 × 20% = 12
+- Projected endpoints: 72
+- Gateway requirement: 1
+- Required usable addresses: 73
+
+The next suitable power of two is 128 addresses.
+
+\[
+2^7=128
+\]
+
+\[
+128-2=126\text{ usable hosts}
+\]
+
+Therefore:
+
+- Host bits: 7
+- Prefix: /25
+- Subnet mask: `255.255.255.128`
+- Network: `10.20.3.128/25`
+- Usable range: `10.20.3.129 - 10.20.3.254`
+- Broadcast: `10.20.3.255`
+- VLAN: 10
+
+### 4.5 Main Campus CCTV
+
+- Estimated endpoints: 50
+- Growth allowance: 50 × 20% = 10
+- Projected endpoints: 60
+- Gateway requirement: 1
+- Required usable addresses: 61
+
+The next suitable power of two is 64 addresses.
+
+\[
+2^6=64
+\]
+
+\[
+64-2=62\text{ usable hosts}
+\]
+
+Therefore:
+
+- Host bits: 6
+- Prefix: /26
+- Subnet mask: `255.255.255.192`
+- Network: `10.20.4.0/26`
+- Usable range: `10.20.4.1 - 10.20.4.62`
+- Broadcast: `10.20.4.63`
+- VLAN: 14
+
+### 4.6 Main Campus Examination
+
+- Estimated endpoints: 20
+- Growth allowance: 20 × 20% = 4
+- Projected endpoints: 24
+- Gateway requirement: 1
+- Required usable addresses: 25
+
+The next suitable power of two is 32 addresses.
+
+\[
+2^5=32
+\]
+
+\[
+32-2=30\text{ usable hosts}
+\]
+
+Therefore:
+
+- Host bits: 5
+- Prefix: /27
+- Subnet mask: `255.255.255.224`
+- Network: `10.20.4.64/27`
+- Usable range: `10.20.4.65 - 10.20.4.94`
+- Broadcast: `10.20.4.95`
+- VLAN: 13
+
+## 5. Satellite Campus Calculations
+
+### 5.1 Satellite Campus Students
+
+- Estimated endpoints: 100
+- Growth allowance: 100 × 20% = 20
+- Projected endpoints: 120
+- Gateway requirement: 1
+- Required usable addresses: 121
+
+\[
+2^7=128
+\]
+
+\[
+128-2=126\text{ usable hosts}
+\]
+
+Therefore:
+
+- Host bits: 7
+- Prefix: /25
+- Subnet mask: `255.255.255.128`
+- Network: `10.20.8.0/25`
+- Usable range: `10.20.8.1 - 10.20.8.126`
+- Broadcast: `10.20.8.127`
+- VLAN: 21
+
+### 5.2 Satellite Campus Laboratories
+
+- Estimated endpoints: 40
+- Growth allowance: 40 × 20% = 8
+- Projected endpoints: 48
+- Gateway requirement: 1
+- Required usable addresses: 49
+
+\[
+2^6=64
+\]
+
+\[
+64-2=62\text{ usable hosts}
+\]
+
+Therefore:
+
+- Host bits: 6
+- Prefix: /26
+- Subnet mask: `255.255.255.192`
+- Network: `10.20.8.128/26`
+- Usable range: `10.20.8.129 - 10.20.8.190`
+- Broadcast: `10.20.8.191`
+- VLAN: 22
+
+### 5.3 Satellite Campus Guest Wi-Fi
+
+- Estimated endpoints: 40
+- Growth allowance: 40 × 20% = 8
+- Projected endpoints: 48
+- Gateway requirement: 1
+- Required usable addresses: 49
+
+\[
+2^6=64
+\]
+
+\[
+64-2=62\text{ usable hosts}
+\]
+
+Therefore:
+
+- Host bits: 6
+- Prefix: /26
+- Subnet mask: `255.255.255.192`
+- Network: `10.20.8.192/26`
+- Usable range: `10.20.8.193 - 10.20.8.254`
+- Broadcast: `10.20.8.255`
+- VLAN: 25
+
+### 5.4 Satellite Campus Staff
+
+- Estimated endpoints: 20
+- Growth allowance: 20 × 20% = 4
+- Projected endpoints: 24
+- Gateway requirement: 1
+- Required usable addresses: 25
+
+\[
+2^5=32
+\]
+
+\[
+32-2=30\text{ usable hosts}
+\]
+
+Therefore:
+
+- Host bits: 5
+- Prefix: /27
+- Subnet mask: `255.255.255.224`
+- Network: `10.20.9.0/27`
+- Usable range: `10.20.9.1 - 10.20.9.30`
+- Broadcast: `10.20.9.31`
+- VLAN: 20
+
+### 5.5 Satellite Campus CCTV
+
+- Estimated endpoints: 20
+- Growth allowance: 20 × 20% = 4
+- Projected endpoints: 24
+- Gateway requirement: 1
+- Required usable addresses: 25
+
+\[
+2^5=32
+\]
+
+\[
+32-2=30\text{ usable hosts}
+\]
+
+Therefore:
+
+- Host bits: 5
+- Prefix: /27
+- Subnet mask: `255.255.255.224`
+- Network: `10.20.9.32/27`
+- Usable range: `10.20.9.33 - 10.20.9.62`
+- Broadcast: `10.20.9.63`
+- VLAN: 24
+
+### 5.6 Satellite Campus Examination
+
+- Estimated endpoints: 10
+- Growth allowance: 10 × 20% = 2
+- Projected endpoints: 12
+- Gateway requirement: 1
+- Required usable addresses: 13
+
+\[
+2^4=16
+\]
+
+\[
+16-2=14\text{ usable hosts}
+\]
+
+Therefore:
+
+- Host bits: 4
+- Prefix: /28
+- Subnet mask: `255.255.255.240`
+- Network: `10.20.9.64/28`
+- Usable range: `10.20.9.65 - 10.20.9.78`
+- Broadcast: `10.20.9.79`
+- VLAN: 23
+
+## 6. Final Subnet Summary
+
+| Campus | VLAN | Network | CIDR | Usable Hosts | Projected Endpoints |
+|---|---:|---|---:|---:|---:|
+| Main Students | 11 | `10.20.0.0` | /23 | 510 | 360 |
+| Main Labs | 12 | `10.20.2.0` | /24 | 254 | 144 |
+| Main Guest | 15 | `10.20.3.0` | /25 | 126 | 120 |
+| Main Staff | 10 | `10.20.3.128` | /25 | 126 | 72 |
+| Main CCTV | 14 | `10.20.4.0` | /26 | 62 | 60 |
+| Main Examination | 13 | `10.20.4.64` | /27 | 30 | 24 |
+| Satellite Students | 21 | `10.20.8.0` | /25 | 126 | 120 |
+| Satellite Labs | 22 | `10.20.8.128` | /26 | 62 | 48 |
+| Satellite Guest | 25 | `10.20.8.192` | /26 | 62 | 48 |
+| Satellite Staff | 20 | `10.20.9.0` | /27 | 30 | 24 |
+| Satellite CCTV | 24 | `10.20.9.32` | /27 | 30 | 24 |
+| Satellite Examination | 23 | `10.20.9.64` | /28 | 14 | 12 |
+
+## 7. Address Allocation Validation
+
+The following checks were applied to the proposed addressing plan:
+
+- All twelve subnets have unique network allocations.
+- No allocated subnets overlap.
+- Main Campus subnets fall within `10.20.0.0/21`.
+- Satellite Campus subnets fall within `10.20.8.0/23`.
+- Both campus aggregates fall within `10.20.0.0/16`.
+- Every subnet provides enough usable addresses for the projected endpoints plus one gateway address.
+- Each VLAN has a unique ID.
+
+## 8. Important Implementation Considerations
+
+The calculations reserve one usable IP address for the default gateway. They do not separately reserve addresses for every switch, access point, printer, server, controller, or other infrastructure device.
+
+If HSRP, VRRP, or another first-hop redundancy mechanism is implemented, the design must account for:
+- The virtual gateway address.
+- The physical Layer 3 interface or SVI address on each participating gateway device.
+- Any additional infrastructure addresses required by the deployment.
+
+The endpoint inventory and address allocations should therefore be reviewed before production implementation.
+
+## 9. Conclusion
+
+The VLSM plan allocates address space according to the estimated size of each network. Larger networks receive larger subnets, while smaller networks receive appropriately sized subnets.
+
+This approach reduces unnecessary address consumption, maintains separation between the two campuses, and provides a structured foundation for VLAN-based network segmentation.
