@@ -1,125 +1,169 @@
-# Network Segmentation and Redundant Switching for Ezitech College Campus
+# Two-Campus Network Architecture and IP Addressing Design
 
-**Project:** Two-Campus VLSM IPv4 Addressing and VLAN Design  
-**Client:** Ezitech College  
-**Technology:** Networking  
-**Scope of this submission:** VLSM IP scheme, VLAN matrix, two-campus logical topology, and documented calculations.
+## 1. Project Overview
 
-## 1. Project overview
+This project presents a proposed IP addressing and network segmentation design for a two-campus educational institution. It uses Variable Length Subnet Masking (VLSM) to allocate IP address space efficiently and Virtual Local Area Networks (VLANs) to separate different categories of network devices and users.
 
-Ezitech College operates a main campus with three floors and a smaller satellite campus. The project brief describes an existing flat LAN in which student devices can reach examination-office systems and CCTV equipment. It also identifies single-switch and inter-campus connectivity failures as operational risks.
+The design includes:
+- VLSM-based IPv4 subnet allocation.
+- Separate VLANs for staff, students, laboratories, examinations, CCTV, and guest Wi-Fi.
+- A subnet allocation table with CIDR notation, usable host ranges, and VLAN IDs.
+- A VLAN matrix showing the purpose and associated subnet of each VLAN.
+- Step-by-step subnetting calculations.
+- A proposed two-campus topology with switching and inter-campus redundancy considerations.
+- Basic DHCP and inter-VLAN access policy recommendations.
 
-This design divides the network into separate VLANs and IPv4 subnets for six required groups at each campus:
+## 2. Network Design Scope
 
-- Staff
-- Students
-- Computer laboratories
-- Examination office
-- CCTV
-- Guest Wi-Fi
+The proposed network covers two locations:
 
-The design uses Variable Length Subnet Masking (VLSM) to allocate address space according to the estimated host requirements of each group.
+- **Main Campus:** A three-floor campus with staff, student, laboratory, examination, CCTV, and guest network requirements.
+- **Satellite Campus:** A smaller campus with the same logical network categories.
 
-## 2. Planning assumptions and limitations
+The design uses separate VLANs and IP subnets for each campus and network category.
 
-**The project brief does not provide actual device counts.** The host counts below are planning estimates created for this design. They are not measurements or figures supplied by Ezitech. They should be replaced if the supervisor or client provides verified counts.
+### Addressing Strategy
 
-| Network group | Main campus endpoints | Satellite campus endpoints |
-|---|---:|---:|
-| Staff | 60 | 20 |
-| Students | 300 | 100 |
-| Computer laboratories | 120 | 40 |
-| Examination office | 20 | 10 |
-| CCTV | 50 | 20 |
-| Guest Wi-Fi | 100 | 40 |
-| **Total endpoints** | **650** | **230** |
+| Item | Allocation |
+|---|---|
+| Private address block | `10.20.0.0/16` |
+| Main Campus aggregate | `10.20.0.0/21` |
+| Satellite Campus aggregate | `10.20.8.0/23` |
+| Addressing method | IPv4 VLSM |
+| Segmentation method | VLANs |
+| Gateway convention | First usable IP in each subnet |
+| Growth allowance | 20% of estimated endpoints |
 
-Address sizing includes one additional address per subnet for its default gateway. The first usable address in every subnet is reserved as that gateway. The remaining usable addresses are available for endpoints.
+The endpoint figures are planning assumptions because a verified device inventory was not provided. They should be updated before production deployment.
 
-Other design assumptions:
+## 3. VLSM Subnet Allocation Table
 
-- Private address block: `10.20.0.0/16` (RFC 1918 private IPv4 space).
-- Each campus has its own subnet for each network group.
-- VLAN IDs are unique across both campuses.
-- Subnets are allocated largest-first and on valid network boundaries.
-- No Layer 2 VLAN is stretched between campuses; the campuses use distinct VLAN IDs and subnets.
-- Routing, DHCP scopes, ACLs, redundancy protocols, and device configurations are implementation work beyond this addressing-documentation task.
-- No dedicated management or server VLAN is added because the task specifically requests the six listed groups.
+The following table presents the complete proposed subnet allocation. Each subnet includes its network address, CIDR prefix, subnet mask, usable host range, broadcast address, VLAN ID, and projected endpoint requirement.
 
-## 3. Addressing plan
+| Campus | Network / Purpose | VLAN ID | Network / CIDR | Subnet Mask | Usable Host Range | Broadcast | Projected Endpoints |
+|---|---|---:|---|---|---|---|---:|
+| Main | Students | 11 | `10.20.0.0/23` | `255.255.254.0` | `10.20.0.1 - 10.20.1.254` | `10.20.1.255` | 360 |
+| Main | Laboratories | 12 | `10.20.2.0/24` | `255.255.255.0` | `10.20.2.1 - 10.20.2.254` | `10.20.2.255` | 144 |
+| Main | Guest Wi-Fi | 15 | `10.20.3.0/25` | `255.255.255.128` | `10.20.3.1 - 10.20.3.126` | `10.20.3.127` | 120 |
+| Main | Staff | 10 | `10.20.3.128/25` | `255.255.255.128` | `10.20.3.129 - 10.20.3.254` | `10.20.3.255` | 72 |
+| Main | CCTV | 14 | `10.20.4.0/26` | `255.255.255.192` | `10.20.4.1 - 10.20.4.62` | `10.20.4.63` | 60 |
+| Main | Examination | 13 | `10.20.4.64/27` | `255.255.255.224` | `10.20.4.65 - 10.20.4.94` | `10.20.4.95` | 24 |
+| Satellite | Students | 21 | `10.20.8.0/25` | `255.255.255.128` | `10.20.8.1 - 10.20.8.126` | `10.20.8.127` | 120 |
+| Satellite | Laboratories | 22 | `10.20.8.128/26` | `255.255.255.192` | `10.20.8.129 - 10.20.8.190` | `10.20.8.191` | 48 |
+| Satellite | Guest Wi-Fi | 25 | `10.20.8.192/26` | `255.255.255.192` | `10.20.8.193 - 10.20.8.254` | `10.20.8.255` | 48 |
+| Satellite | Staff | 20 | `10.20.9.0/27` | `255.255.255.224` | `10.20.9.1 - 10.20.9.30` | `10.20.9.31` | 24 |
+| Satellite | CCTV | 24 | `10.20.9.32/27` | `255.255.255.224` | `10.20.9.33 - 10.20.9.62` | `10.20.9.63` | 24 |
+| Satellite | Examination | 23 | `10.20.9.64/28` | `255.255.255.240` | `10.20.9.65 - 10.20.9.78` | `10.20.9.79` | 12 |
 
-The following table is the authoritative subnet allocation. All ranges are inclusive.
+**Address allocation convention:** The first usable address in each subnet is reserved as the default gateway. Remaining usable addresses are available for endpoint allocation, subject to infrastructure reservations and DHCP planning.
 
-| Campus | Network group | VLAN | Network / CIDR | Subnet mask | Usable host range | Default gateway | Broadcast |
-|---|---|---:|---|---|---|---|---|
-| Main | Students | 11 | `10.20.0.0/23` | `255.255.254.0` | `10.20.0.1–10.20.1.254` | `10.20.0.1` | `10.20.1.255` |
-| Main | Laboratories | 12 | `10.20.2.0/25` | `255.255.255.128` | `10.20.2.1–10.20.2.126` | `10.20.2.1` | `10.20.2.127` |
-| Main | Guest Wi-Fi | 15 | `10.20.2.128/25` | `255.255.255.128` | `10.20.2.129–10.20.2.254` | `10.20.2.129` | `10.20.2.255` |
-| Main | Staff | 10 | `10.20.3.0/26` | `255.255.255.192` | `10.20.3.1–10.20.3.62` | `10.20.3.1` | `10.20.3.63` |
-| Main | CCTV | 14 | `10.20.3.64/26` | `255.255.255.192` | `10.20.3.65–10.20.3.126` | `10.20.3.65` | `10.20.3.127` |
-| Main | Examination office | 13 | `10.20.3.128/27` | `255.255.255.224` | `10.20.3.129–10.20.3.158` | `10.20.3.129` | `10.20.3.159` |
-| Satellite | Students | 21 | `10.20.4.0/25` | `255.255.255.128` | `10.20.4.1–10.20.4.126` | `10.20.4.1` | `10.20.4.127` |
-| Satellite | Laboratories | 22 | `10.20.4.128/26` | `255.255.255.192` | `10.20.4.129–10.20.4.190` | `10.20.4.129` | `10.20.4.191` |
-| Satellite | Guest Wi-Fi | 25 | `10.20.4.192/26` | `255.255.255.192` | `10.20.4.193–10.20.4.254` | `10.20.4.193` | `10.20.4.255` |
-| Satellite | Staff | 20 | `10.20.5.0/27` | `255.255.255.224` | `10.20.5.1–10.20.5.30` | `10.20.5.1` | `10.20.5.31` |
-| Satellite | CCTV | 24 | `10.20.5.32/27` | `255.255.255.224` | `10.20.5.33–10.20.5.62` | `10.20.5.33` | `10.20.5.63` |
-| Satellite | Examination office | 23 | `10.20.5.64/28` | `255.255.255.240` | `10.20.5.65–10.20.5.78` | `10.20.5.65` | `10.20.5.79` |
+## 4. VLAN Matrix
 
-**Host-range interpretation:** The usable host range includes the reserved gateway. The gateway column identifies the first usable address; endpoint devices should use the remaining addresses or receive them from DHCP.
-
-## 4. VLAN matrix
-
-| Campus | VLAN ID | VLAN name | Purpose | Associated subnet |
+| Campus | VLAN ID | VLAN Name | Purpose | Associated Subnet |
 |---|---:|---|---|---|
-| Main | 10 | MAIN-STAFF | Faculty and administrative staff | `10.20.3.0/26` |
-| Main | 11 | MAIN-STUDENTS | Student wired/wireless access | `10.20.0.0/23` |
-| Main | 12 | MAIN-LABS | Computer laboratory devices | `10.20.2.0/25` |
-| Main | 13 | MAIN-EXAM | Examination-office systems | `10.20.3.128/27` |
-| Main | 14 | MAIN-CCTV | CCTV cameras and recording devices | `10.20.3.64/26` |
-| Main | 15 | MAIN-GUEST | Guest wireless clients | `10.20.2.128/25` |
-| Satellite | 20 | SAT-STAFF | Faculty and administrative staff | `10.20.5.0/27` |
-| Satellite | 21 | SAT-STUDENTS | Student wired/wireless access | `10.20.4.0/25` |
-| Satellite | 22 | SAT-LABS | Computer laboratory devices | `10.20.4.128/26` |
-| Satellite | 23 | SAT-EXAM | Examination-office systems | `10.20.5.64/28` |
-| Satellite | 24 | SAT-CCTV | CCTV cameras and recording devices | `10.20.5.32/27` |
-| Satellite | 25 | SAT-GUEST | Guest wireless clients | `10.20.4.192/26` |
+| Main | 10 | MAIN-STAFF | Administrative and academic staff devices | `10.20.3.128/25` |
+| Main | 11 | MAIN-STUDENTS | Student devices | `10.20.0.0/23` |
+| Main | 12 | MAIN-LABS | Computer laboratory devices | `10.20.2.0/24` |
+| Main | 13 | MAIN-EXAM | Examination systems and devices | `10.20.4.64/27` |
+| Main | 14 | MAIN-CCTV | Surveillance cameras and related devices | `10.20.4.0/26` |
+| Main | 15 | MAIN-GUEST | Guest wireless access | `10.20.3.0/25` |
+| Satellite | 20 | SAT-STAFF | Administrative and academic staff devices | `10.20.9.0/27` |
+| Satellite | 21 | SAT-STUDENTS | Student devices | `10.20.8.0/25` |
+| Satellite | 22 | SAT-LABS | Computer laboratory devices | `10.20.8.128/26` |
+| Satellite | 23 | SAT-EXAM | Examination systems and devices | `10.20.9.64/28` |
+| Satellite | 24 | SAT-CCTV | Surveillance cameras and related devices | `10.20.9.32/27` |
+| Satellite | 25 | SAT-GUEST | Guest wireless access | `10.20.8.192/26` |
 
-## 5. Segmentation and access-control recommendations
+VLAN IDs are assigned in separate ranges for the two campuses to make identification and administration easier.
 
-VLAN separation creates distinct Layer 2 broadcast domains; it does not, by itself, prevent communication after inter-VLAN routing is enabled. Apply routing ACLs or firewall policies during implementation.
+## 5. Proposed Inter-VLAN Access Policy
 
-Recommended policy baseline:
+VLAN separation provides logical network segmentation. Communication between VLANs should be controlled through Layer 3 routing and appropriate access control lists (ACLs) or firewall rules.
 
-- **Guest Wi-Fi:** Permit internet access only. Deny access to private campus networks and internal management interfaces.
-- **Students:** Permit approved learning resources and internet access. Deny direct access to examination-office and CCTV subnets.
-- **Laboratories:** Permit required academic services and internet access. Restrict access to administrative, examination, and CCTV systems unless explicitly authorized.
-- **Examination office:** Allow access only to authorized staff and required application, authentication, backup, and management services.
-- **CCTV:** Permit camera traffic only to authorized recording/monitoring systems and management hosts. Deny general student and guest access.
-- **Staff:** Permit only the internal services required for staff duties, subject to least-privilege rules.
+| Source Network | Destination Network | Recommended Policy |
+|---|---|---|
+| Staff | Internal services | Allow required services |
+| Staff | Student | Restrict; allow only approved services |
+| Students | Internet | Allow |
+| Students | Staff | Deny by default |
+| Laboratories | Approved academic services | Allow |
+| Laboratories | Management networks | Restrict |
+| Examination | Approved examination servers | Allow only required services |
+| Examination | Internet | Restrict according to examination requirements |
+| CCTV | Authorized monitoring systems | Allow required traffic only |
+| CCTV | Student and guest networks | Deny |
+| Guest Wi-Fi | Internet | Allow |
+| Guest Wi-Fi | Internal campus networks | Deny |
 
-These are policy recommendations, not configured or tested controls.
+These are proposed policies, not configured firewall rules. Final rules should be based on the institution's actual application and security requirements.
 
-## 6. Topology
+## 6. DHCP and Gateway Planning
 
-See [`docs/topology.md`](docs/topology.md) for the Mermaid logical topology of the main and satellite campuses.
+The first usable address in each subnet is reserved as the default gateway.
 
-## 7. VLSM calculations
+A suggested allocation approach is:
 
-See [`calculations.md`](calculations.md) for the host-capacity calculations, prefix selection, allocation order, and verification.
+- Reserve gateway addresses outside the DHCP pool.
+- Use DHCP for staff, student, laboratory, and guest endpoints where appropriate.
+- Use static addresses or DHCP reservations for infrastructure, CCTV, and examination equipment where operationally necessary.
+- Document reserved addresses for switches, access points, printers, servers, and network management devices.
+- Use DHCP relay where DHCP servers are located in a different subnet from the clients.
 
-## 8. Validation summary
+If a first-hop redundancy protocol such as HSRP or VRRP is implemented, account for the additional physical Layer 3 interface addresses on participating gateway devices as well as the virtual gateway address.
 
-- 12 required campus/group combinations have been assigned.
-- 12 unique VLAN IDs have been assigned.
-- Every subnet has a network address, prefix, mask, usable range, gateway, and broadcast address.
-- All allocations are within `10.20.0.0/16`.
-- Subnet boundaries are correctly aligned.
-- No allocated subnets overlap.
-- The address plan reserves the first usable address in each subnet for its gateway.
+## 7. Network Topology
 
-## 9. Scope boundary
+The proposed topology illustrates the logical separation of the two campuses, access switching, core switching, and redundant inter-campus connectivity.
 
-This submission documents the VLSM and VLAN design requested by the current portal task. It does not claim that a Packet Tracer network has been built, that switch/router configurations have been deployed, or that redundancy and ACL policies have been tested. Those require implementation and verification in the relevant project stages.
+The detailed diagram is available in:
 
----
-*Prepared as a planning design using explicitly stated host-count assumptions. Confirm the estimates with the supervisor before treating them as final client requirements.*
+`docs/topology.md`
+
+## 8. Subnetting Calculations
+
+The complete VLSM calculations, including endpoint growth, subnet sizing, prefix selection, and address-range validation, are documented in:
+
+`calculations.md`
+
+## 9. Design Assumptions and Limitations
+
+1. The design uses the private IPv4 address block `10.20.0.0/16`.
+2. The Main Campus is allocated `10.20.0.0/21`.
+3. The Satellite Campus is allocated `10.20.8.0/23`.
+4. Endpoint counts are illustrative planning estimates, not verified inventory figures.
+5. A 20% growth allowance is applied to each estimated endpoint count.
+6. One usable IP address per subnet is initially reserved for the default gateway.
+7. Additional infrastructure addresses and redundant gateway interface addresses must be accounted for after a detailed inventory.
+8. Redundancy is proposed at the logical design level. Actual implementation depends on hardware capabilities, physical cabling, and configuration.
+9. Two inter-campus links provide meaningful path redundancy only when their physical routes and relevant upstream infrastructure are sufficiently independent.
+
+## 10. Validation Checklist
+
+- [x] Separate address ranges for both campuses.
+- [x] VLSM subnet allocation.
+- [x] CIDR notation and subnet masks.
+- [x] Usable host ranges and broadcast addresses.
+- [x] Unique VLAN IDs.
+- [x] VLAN purpose and subnet mapping.
+- [x] Endpoint growth allowance.
+- [x] Step-by-step subnetting calculations.
+- [x] Proposed two-campus topology.
+- [x] Redundancy and security considerations.
+
+## 11. Repository Structure
+
+```text
+two-campus-network-design/
+│
+├── README.md
+├── calculations.md
+│
+└── docs/
+    └── topology.md
+```
+
+## 12. Conclusion
+
+This design provides a structured starting point for a segmented two-campus network. VLSM allows address space to be allocated according to estimated network requirements, while VLANs separate users and systems into manageable logical networks.
+
+The proposed architecture also considers inter-campus connectivity, switching redundancy, DHCP planning, and access control. Before production deployment, the design should be validated against actual endpoint inventories, equipment capabilities, physical cabling, and institutional security requirements.
