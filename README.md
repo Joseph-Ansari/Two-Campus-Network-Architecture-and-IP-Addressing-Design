@@ -110,10 +110,3 @@ outputs/
 ## Scope
 
 This handover covers the Task 2 switching configuration. Inter-VLAN routing, DHCP relay, and EtherChannel are separate later project tasks.
-
-## Submission checklist
-
-- Keep this `README.md` in the repository root beside `topology.pkt`.
-- Include the six switch configuration files and both output files.
-- Confirm each `access*.txt` file reflects the final, physically connected PC ports.
-- Make the GitHub repository public, then submit the repository URL in the internship portal.
