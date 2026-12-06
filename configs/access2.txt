@@ -37,12 +37,28 @@ interface FastEthernet0/3
  spanning-tree bpduguard enable
 !
 interface FastEthernet0/4
+ description Reserved STAFF endpoint
+ switchport access vlan 20
+ switchport mode access
+ shutdown
 !
 interface FastEthernet0/5
+ description Reserved EXAM endpoint
+ switchport access vlan 40
+ switchport mode access
+ shutdown
 !
 interface FastEthernet0/6
+ description Reserved CCTV endpoint
+ switchport access vlan 50
+ switchport mode access
+ shutdown
 !
 interface FastEthernet0/7
+ description Reserved SERVERS endpoint
+ switchport access vlan 60
+ switchport mode access
+ shutdown
 !
 interface FastEthernet0/8
 !
@@ -104,3 +120,4 @@ line vty 5 15
 !
 !
 end
+
