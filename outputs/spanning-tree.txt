@@ -1,3 +1,7 @@
+Capture device: CORE1 (Packet Tracer display label)
+CLI prompt shown: Switch>
+Command: show spanning-tree
+
 Switch>show spanning-tree
 VLAN0001
   Spanning tree enabled protocol rstp
@@ -120,3 +124,4 @@ Interface        Role Sts Cost      Prio.Nbr Type
 ---------------- ---- --- --------- -------- --------------------------------
 Fa0/3            Desg FWD 19        128.3    P2p
 Fa0/2            Desg FWD 19        128.2    P2p
+
