@@ -1,0 +1,48 @@
+FAILOVER TEST - real Packet Tracer capture
+Source: PC0 (192.168.30.10, VLAN 30)  ->  Target: 192.168.30.14 (satellite campus, VLAN 30, via ACCESS4 Fa0/3)
+Path crosses the CORE1-CORE2 EtherChannel (Po1 = Gi0/1 + Gi0/2).
+
+=== Part 1: baseline (both links up) ===
+C:\>ping 192.168.30.14 -n 100
+[100 replies, TTL=128; individual reply lines omitted for length]
+Ping statistics for 192.168.30.14:
+    Packets: Sent = 100, Received = 100, Lost = 0 (0% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 0ms, Maximum = 17ms, Average = 0ms
+
+=== Part 2: Gi0/1 shut down on CORE1 while ping -n 200 was running ===
+CORE1#enable
+CORE1#config t
+CORE1(config)#interface gi0/1
+CORE1(config-if)#shutdown
+%LINK-5-CHANGED: Interface GigabitEthernet0/1, changed state to administratively down
+%LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/1, changed state to down
+CORE1(config-if)#end
+CORE1#show etherchannel summary
+Group  Port-channel  Protocol    Ports
+------+-------------+-----------+----------------------------------------------
+1      Po1(SU)           LACP   Gig0/1(D) Gig0/2(P)
+
+=== Part 3: ping result during/after the shutdown ===
+C:\>ping 192.168.30.14 -n 200
+[replies continued before and after the switchover; the only loss was at the moment of failover:]
+Request timed out.
+Reply from 192.168.30.14: bytes=32 time<1ms TTL=128
+...
+Ping statistics for 192.168.30.14:
+    Packets: Sent = 200, Received = 199, Lost = 1 (1% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 0ms, Maximum = 16ms, Average = 0ms
+
+=== Part 4: restore ===
+CORE1(config)#interface gi0/1
+CORE1(config-if)#no shutdown
+%LINK-5-CHANGED: Interface GigabitEthernet0/1, changed state to up
+%LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/1, changed state to up
+CORE1(config-if)#end
+CORE1#show etherchannel summary
+Group  Port-channel  Protocol    Ports
+------+-------------+-----------+----------------------------------------------
+1      Po1(SU)           LACP   Gig0/1(P) Gig0/2(P)
+
+Result: Connectivity was maintained with one member link down; 1 packet lost at switchover.
