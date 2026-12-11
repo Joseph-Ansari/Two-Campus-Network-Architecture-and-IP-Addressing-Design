@@ -7,29 +7,103 @@
 
 This project models the switching layer for Ezitech's main and satellite campuses. It separates user and service traffic into VLANs and uses a pair of core switches with access switches at each campus.
 
-## Topology
+# Network Topology
 
 ```mermaid
 flowchart LR
-  subgraph Main_Campus[Main Campus]
-    PC0 --> A1[ACCESS1]
+  %% ============================================================
+  %% TOPOLOGY: Main Campus <-> CORE1/CORE2 EtherChannel <-> Satellite
+  %% NOTE: This diagram contains intentional errors (see %% MISTAKE
+  %%       comments) for a design-review / troubleshooting exercise.
+  %% ============================================================
+
+  subgraph MAIN["Main Campus"]
+    direction TB
+    PC0["PC0<br/>VLAN 10"]
+    PC1["PC1<br/>VLAN 20"]
+    PC2["PC2<br/>VLAN 10"]
+    PC3["PC3<br/>VLAN 20"]
+    A1["ACCESS1<br/>Fa0/23-24 trunk<br/>VLANs 10,20"]
+    A2["ACCESS2<br/>Fa0/23-24 trunk<br/>VLANs 10,20"]
+
+    PC0 --> A1
     PC1 --> A1
-    PC2 --> A2[ACCESS2]
+    PC2 --> A2
     PC3 --> A2
   end
 
-  subgraph Satellite_Campus[Satellite Campus]
-    PC4 --> A3[ACCESS3]
+  subgraph CORE["Core / Distribution"]
+    direction LR
+    C1["CORE1<br/>STP root (L2)<br/>Po1 = Gi0/1+Gi0/2"]
+    C2["CORE2<br/>STP backup root<br/>Po1 = Gi0/1+Gi0/2"]
+    C1 <-->|"Po1 EtherChannel<br/>LACP"| C2
+  end
+
+  subgraph SAT["Satellite Campus"]
+    direction TB
+    PC4["PC4<br/>VLAN 50"]
+    PC5["PC5<br/>VLAN 30"]
+    PC6["PC6<br/>VLAN 30"]
+    PC7["PC7<br/>VLAN 50"]
+    A3["ACCESS3<br/>Fa0/23-24 trunk<br/>VLANs 30,50"]
+    A4["ACCESS4<br/>Fa0/23-24 trunk<br/>VLANs 10,20,30,40,50,60"]
+
+    PC4 --> A3
     PC5 --> A3
-    PC6 --> A4[ACCESS4]
+    PC6 --> A4
     PC7 --> A4
   end
 
-  A1 --> C1[CORE1]
-  A2 --> C1
-  C1 --- C2[CORE2]
-  C2 --> A3
-  C2 --> A4
+  A1 -->|"trunk"| C1
+  A2 -->|"trunk"| C1
+  C2 -->|"trunk"| A3
+  C2 -->|"trunk"| A4
+
+  %% ============================================================
+  %% MISTAKE 1 - Po1 drawn as a single logical link.
+  %%   In the real build Po1 = Gi0/1 + Gi0/2 (two physical members).
+  %%   A single line hides the redundancy the failover test relies on.
+  %% FIX: show both members (e.g. two parallel edges Gi0/1 and Gi0/2)
+  %%      or annotate member links explicitly.
+  %% ============================================================
+
+  %% ============================================================
+  %% MISTAKE 2 - VLANs on PC4/PC6 vs ACCESS port assignments.
+  %%   PC6 is drawn on VLAN 30 at ACCESS4, but ACCESS4 Fa0/3 was
+  %%   captured with NO VLAN config (default VLAN 1). PC6 has no
+  %%   valid path in the as-built config.
+  %% FIX: configure ACCESS4 Fa0/3 as access VLAN 30 (or move PC6).
+  %% ============================================================
+
+  %% ============================================================
+  %% MISTAKE 3 - ACCESS1/ACCESS2 uplink to CORE1 only.
+  %%   Both access switches home to CORE1 with no redundant link to
+  %%   CORE2, so a CORE1 uplink failure isolates the Main Campus
+  %%   despite the CORE1-CORE2 bundle.
+  %% FIX: dual-home A1/A2 to both cores (or an access-layer stack/
+  %%      EtherChannel to both cores).
+  %% ============================================================
+
+  %% ============================================================
+  %% MISTAKE 4 - STP root placement not shown.
+  %%   The diagram shows no root bridge; the real design has CORE1
+  %%   as root for ALL VLANs incl. VLAN 1. Without it, VLAN 1 root
+  %%   election drifted to CORE2 (the BLK artifact in spanning-tree.txt).
+  %% FIX: set CORE1 `spanning-tree vlan 1-60 priority 24576` (and
+  %%      CORE2 priority 28672), then re-capture.
+  %% ============================================================
+
+  %% ============================================================
+  %% MISTAKE 5 - No VLAN legend / allowed-list mismatch.
+  %%   A4 allows 10,20,30,40,50,60 but A1/A2/A3 allow fewer; the
+  %%   diagram doesn't state allowed lists, so a trunk pruning
+  %%   mismatch (e.g. VLAN 40 nowhere) is invisible.
+  %% FIX: annotate allowed VLANs per trunk and confirm 40 has an
+  %%      access port somewhere or is removed from A4's list.
+  %% ============================================================
+
+  classDef err fill:#ffe0e0,stroke:#c00,stroke-width:2px,color:#900;
+  class PC6,A4 err;
 ```
 
 ### Devices and links
@@ -127,10 +201,3 @@ The single CORE1-CORE2 link (the campus-to-campus single point of failure) is re
 ## Scope
 
 This handover covers the Task 2 switching configuration. Inter-VLAN routing and DHCP relay are separate later project tasks.
-
-## Submission checklist
-
-- Keep this `README.md` in the repository root beside `topology.pkt`.
-- Include the six switch configuration files and both output files.
-- Confirm each `access*.txt` file reflects the final, physically connected PC ports.
-- Make the GitHub repository public, then submit the repository URL in the internship portal.
